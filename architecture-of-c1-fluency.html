@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Architecture of C1 Fluency</title>
+<style>
+  :root{
+    --ink:#1A2332;
+    --ink-soft:#3C4A5F;
+    --parchment:#F7F4ED;
+    --parchment-deep:#EFEAE0;
+    --terracotta:#C4623A;
+    --sage:#7A8B6F;
+    --gold:#D4A24E;
+    --line:#D8D2C4;
+    --shadow: 0 4px 24px rgba(26,35,50,0.08);
+    --radius: 4px;
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+
+  body{
+    margin:0;
+    background:var(--parchment);
+    color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,sans-serif;
+    font-size:16px;
+    line-height:1.6;
+  }
+
+  h1,h2,h3,h4{
+    font-family:'Fraunces','Georgia',serif;
+    font-weight:600;
+    letter-spacing:-0.01em;
+    margin:0;
+  }
+
+  /* ===== HERO ===== */
+  .hero{
+    padding:7vh 6vw 6vh;
+    max-width:1100px;
+    margin:0 auto;
+    position:relative;
+  }
+  .hero .eyebrow{
+    font-family:'Inter',sans-serif;
+    font-size:0.78rem;
+    text-transform:uppercase;
+    letter-spacing:0.22em;
+    color:var(--terracotta);
+    font-weight:600;
+    margin-bottom:1.2rem;
+  }
+  .hero h1{
+    font-size:clamp(2.6rem, 6vw, 4.6rem);
+    line-height:1.05;
+    color:var(--ink);
+    max-width:14ch;
+  }
+  .hero h1 em{
+    font-style:italic;
+    color:var(--terracotta);
+  }
+  .hero .subtitle{
+    margin-top:1.6rem;
+    max-width:62ch;
+    font-size:1.15rem;
+    color:var(--ink-soft);
+  }
+  .hero .pt-line{
+    margin-top:0.6rem;
+    font-style:italic;
+    color:var(--sage);
+    font-size:1rem;
+  }
+
+  /* thesis statement block */
+  .thesis{
+    margin:3.5rem 0 0;
+    padding:2.2rem 2.4rem;
+    background:var(--ink);
+    color:var(--parchment);
+    border-radius:var(--radius);
+    position:relative;
+    overflow:hidden;
+  }
+  .thesis::before{
+    content:'';
+    position:absolute;
+    top:0; right:0; bottom:0;
+    width:6px;
+    background:linear-gradient(180deg,var(--terracotta),var(--gold),var(--sage));
+  }
+  .thesis p{
+    margin:0;
+    font-size:1.15rem;
+    max-width:70ch;
+  }
+  .thesis .accent{
+    color:var(--gold);
+    font-weight:600;
+  }
+
+  /* ===== SECTION SHELL ===== */
+  section{
+    max-width:1100px;
+    margin:0 auto;
+    padding:5vh 6vw;
+  }
+
+  .section-head{
+    margin-bottom:2.4rem;
+  }
+  .section-head .level-tag{
+    display:inline-block;
+    font-size:0.75rem;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    font-weight:600;
+    padding:0.35rem 0.9rem;
+    border-radius:100px;
+    margin-bottom:1rem;
+  }
+  .section-head h2{
+    font-size:clamp(1.8rem,3.6vw,2.6rem);
+    margin-bottom:0.6rem;
+  }
+  .section-head .level-desc{
+    color:var(--ink-soft);
+    max-width:60ch;
+    font-size:1.02rem;
+  }
+
+  .level-1 .level-tag{ background:rgba(122,139,111,0.16); color:#5C6E51; }
+  .level-2 .level-tag{ background:rgba(212,162,78,0.18); color:#A87A2A; }
+  .level-3 .level-tag{ background:rgba(196,98,58,0.16); color:var(--terracotta); }
+
+  /* ===== ROOM GRID (architectural blocks) ===== */
+  .floor{
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    background:#FFFFFF;
+    overflow:hidden;
+  }
+  .rooms{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+  }
+  .room{
+    border-right:1px solid var(--line);
+    border-bottom:1px solid var(--line);
+    padding:1.6rem 1.7rem;
+    cursor:pointer;
+    transition:background 0.18s ease;
+    position:relative;
+  }
+  .room:hover{
+    background:var(--parchment-deep);
+  }
+  .room .room-no{
+    font-family:'Fraunces',serif;
+    font-size:0.75rem;
+    color:var(--line);
+    font-weight:600;
+    letter-spacing:0.05em;
+    margin-bottom:0.5rem;
+    display:block;
+  }
+  .room h3{
+    font-size:1.18rem;
+    margin-bottom:0.4rem;
+    color:var(--ink);
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:0.6rem;
+  }
+  .room h3 .toggle{
+    font-family:'Inter',sans-serif;
+    font-size:0.95rem;
+    color:var(--terracotta);
+    font-weight:400;
+    flex-shrink:0;
+    transition:transform 0.2s ease;
+  }
+  .room.open h3 .toggle{
+    transform:rotate(45deg);
+  }
+  .room .room-def{
+    font-size:0.92rem;
+    color:var(--ink-soft);
+    margin:0;
+  }
+
+  .room-detail{
+    max-height:0;
+    overflow:hidden;
+    transition:max-height 0.4s ease;
+  }
+  .room.open .room-detail{
+    max-height:2200px;
+  }
+  .room-detail-inner{
+    padding-top:1.2rem;
+    border-top:1px solid var(--line);
+    margin-top:1.2rem;
+  }
+  .room-detail-inner h4{
+    font-size:0.7rem;
+    text-transform:uppercase;
+    letter-spacing:0.14em;
+    font-family:'Inter',sans-serif;
+    font-weight:700;
+    color:var(--terracotta);
+    margin-bottom:0.35rem;
+    margin-top:1.1rem;
+  }
+  .room-detail-inner h4:first-child{margin-top:0;}
+  .room-detail-inner p, .room-detail-inner ul{
+    font-size:0.93rem;
+    color:var(--ink-soft);
+    margin:0;
+  }
+  .room-detail-inner ul{
+    padding-left:1.1rem;
+  }
+  .room-detail-inner li{margin-bottom:0.25rem;}
+  .room-detail-inner .expr{
+    font-style:italic;
+    color:var(--ink);
+  }
+
+  /* Path to C1 */
+  .path-list{list-style:none; padding-left:0;}
+  .path-list li{margin-bottom:0.6rem;}
+  .path-list li strong{
+    display:block;
+    font-family:'Inter',sans-serif;
+    font-weight:700;
+    font-size:0.7rem;
+    text-transform:uppercase;
+    letter-spacing:0.1em;
+    color:var(--sage);
+    margin-bottom:0.15rem;
+  }
+  .path-list li:nth-child(2) strong{color:var(--gold);}
+  .path-list li:nth-child(3) strong{color:var(--terracotta);}
+
+  /* B2 -> C1 example box */
+  .b2c1{
+    background:var(--parchment-deep);
+    border-radius:var(--radius);
+    padding:0.75rem 1rem;
+    margin-top:0.2rem;
+  }
+  .b2c1 p{
+    display:flex;
+    gap:0.55rem;
+    margin:0;
+    font-size:0.92rem;
+    align-items:baseline;
+  }
+  .b2c1 p + p{margin-top:0.45rem;}
+  .b2c1 .lvl-tag{
+    font-family:'Inter',sans-serif;
+    font-weight:700;
+    font-size:0.68rem;
+    letter-spacing:0.08em;
+    flex-shrink:0;
+  }
+  .b2c1 .lvl-tag.b2{color:#9AA3B2;}
+  .b2c1 .lvl-tag.c1{color:var(--terracotta);}
+  .b2c1 .lvl-b2{color:#9AA3B2;}
+  .b2c1 .lvl-c1{color:var(--ink); font-weight:500; font-style:italic;}
+
+  /* ===== HIERARCHY (final visual) ===== */
+  .hierarchy-wrap{
+    background:var(--ink);
+    color:var(--parchment);
+  }
+  .hierarchy-wrap .section-head h2{color:var(--parchment);}
+  .hierarchy-wrap .section-head .level-desc{color:#B7BFCC;}
+  .hierarchy-wrap .section-head .level-tag{background:rgba(212,162,78,0.18);color:var(--gold);}
+
+  .pyramid{
+    display:flex;
+    flex-direction:column-reverse;
+    gap:0.5rem;
+    align-items:center;
+    margin:2.5rem 0;
+  }
+  .tier{
+    width:100%;
+    border-radius:var(--radius);
+    padding:1.4rem 1.6rem;
+    display:flex;
+    flex-direction:column;
+    gap:0.5rem;
+  }
+  .tier-1{ background:rgba(122,139,111,0.18); width:100%; }
+  .tier-2{ background:rgba(212,162,78,0.18); width:88%; }
+  .tier-3{ background:rgba(196,98,58,0.20); width:74%; }
+  .tier-title{
+    font-family:'Fraunces',serif;
+    font-size:1.15rem;
+    font-weight:600;
+  }
+  .tier-1 .tier-title{color:#A9BC9C;}
+  .tier-2 .tier-title{color:var(--gold);}
+  .tier-3 .tier-title{color:#E08A65;}
+  .tier-items{
+    font-size:0.88rem;
+    color:#C7CCD6;
+    display:flex;
+    flex-wrap:wrap;
+    gap:0.4rem;
+  }
+  .tier-items span{
+    background:rgba(255,255,255,0.06);
+    border:1px solid rgba(255,255,255,0.1);
+    padding:0.25rem 0.7rem;
+    border-radius:100px;
+  }
+  .arrow-up{
+    text-align:center;
+    color:var(--gold);
+    font-size:1.4rem;
+    margin:0.2rem 0;
+  }
+  .pyramid-foundation{
+    margin-top:0.5rem;
+    text-align:center;
+    font-size:0.85rem;
+    color:#8993A4;
+    font-style:italic;
+  }
+  .four-skills-note{
+    margin-top:2.5rem;
+    padding-top:2rem;
+    border-top:1px solid rgba(255,255,255,0.12);
+    font-size:0.97rem;
+    color:#C7CCD6;
+    max-width:70ch;
+  }
+  .four-skills-note strong{color:var(--parchment);}
+
+  footer{
+    text-align:center;
+    padding:3rem 6vw 4rem;
+    color:var(--ink-soft);
+    font-size:0.85rem;
+  }
+
+  @media (max-width:640px){
+    .hero{padding:6vh 5vw 4vh;}
+    section{padding:4vh 5vw;}
+    .room{padding:1.3rem 1.3rem;}
+    .tier-2{width:94%;}
+    .tier-3{width:88%;}
+  }
+
+  /* focus visibility */
+  .room:focus-visible{
+    outline:2px solid var(--terracotta);
+    outline-offset:-2px;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important; scroll-behavior:auto !important;}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="eyebrow">Advanced English Course &mdash; C1 Level</div>
+  <h1>The Architecture<br>of C1 <em>Fluency</em></h1>
+  <p class="subtitle">
+    Twelve competencies that underpin advanced English fluency &mdash; organized into three structural levels, from the linguistic foundation to professional rhetorical performance.
+  </p>
+  <p class="pt-line">The four skills &mdash; listening, speaking, reading, writing &mdash; still exist. But they are channels of manifestation, not the architecture itself.</p>
+
+  <div class="thesis">
+    <p>
+      C1 fluency isn't just "speaking well." It's the integration of <span class="accent">linguistic control</span>, <span class="accent">discourse construction</span> and <span class="accent">rhetorical-pragmatic performance</span> &mdash; three structural layers that, together, sustain real communication under pressure, in professional contexts.
+    </p>
+  </div>
+</header>
+
+<!-- ===================== LEVEL 1 ===================== -->
+<section class="level-1" id="level-1">
+  <div class="section-head">
+    <span class="level-tag">Level 1 &mdash; Foundation</span>
+    <h2>Linguistic Foundation</h2>
+    <p class="level-desc">
+      The raw tools: grammar, syntax, vocabulary, pronunciation and the ready-made chunks that provide fluency. Without this foundation, discourse and rhetoric have nothing to build on.
+    </p>
+  </div>
+
+  <div class="floor">
+    <div class="rooms" id="rooms-level-1"></div>
+  </div>
+</section>
+
+<!-- ===================== LEVEL 2 ===================== -->
+<section class="level-2" id="level-2">
+  <div class="section-head">
+    <span class="level-tag">Level 2 &mdash; Construction</span>
+    <h2>Discourse Construction</h2>
+    <p class="level-desc">
+      How linguistic pieces organize into coherent text and speech: thematic progression, cohesion, logical sequencing, and the patterns that make an idea traceable from start to finish.
+    </p>
+  </div>
+
+  <div class="floor">
+    <div class="rooms" id="rooms-level-2"></div>
+  </div>
+</section>
+
+<!-- ===================== LEVEL 3 ===================== -->
+<section class="level-3" id="level-3">
+  <div class="section-head">
+    <span class="level-tag">Level 3 &mdash; Performance</span>
+    <h2>Professional Communicative Performance</h2>
+    <p class="level-desc">
+      Where everything manifests: meetings, negotiations, presentations, conflict, persuasion. Here, pragmatic, rhetorical, interactional and genre competence come into play simultaneously, in real time.
+    </p>
+  </div>
+
+  <div class="floor">
+    <div class="rooms" id="rooms-level-3"></div>
+  </div>
+</section>
+
+<!-- ===================== HIERARCHY ===================== -->
+<section class="hierarchy-wrap" id="hierarchy">
+  <div class="section-head">
+    <span class="level-tag">Overview</span>
+    <h2>Architecture Hierarchy</h2>
+    <p class="level-desc">
+      From foundational control to advanced discourse performance &mdash; each level depends on the one below it, but real fluency only emerges when all three operate together.
+    </p>
+  </div>
+
+  <div class="pyramid">
+    <div class="tier tier-3">
+      <div class="tier-title">3 &middot; Professional Communicative Performance</div>
+      <div class="tier-items">
+        <span>Interactional Competence</span>
+        <span>Rhetorical &amp; Argumentative Competence</span>
+        <span>Pragmatic Competence</span>
+        <span>Genre Competence</span>
+        <span>Register &amp; Sociolinguistic Awareness</span>
+        <span>Strategic Competence</span>
+      </div>
+    </div>
+    <div class="arrow-up">&uarr;</div>
+    <div class="tier tier-2">
+      <div class="tier-title">2 &middot; Discourse Construction</div>
+      <div class="tier-items">
+        <span>Discourse Competence</span>
+        <span>Cohesion &amp; Coherence</span>
+      </div>
+    </div>
+    <div class="arrow-up">&uarr;</div>
+    <div class="tier tier-1">
+      <div class="tier-title">1 &middot; Linguistic Foundation</div>
+      <div class="tier-items">
+        <span>Syntactic Range &amp; Grammatical Control</span>
+        <span>Lexical Competence</span>
+        <span>Phonological &amp; Prosodic Control</span>
+        <span>Formulaic Language &amp; Fluency Devices</span>
+      </div>
+    </div>
+  </div>
+  <div class="pyramid-foundation">base &rarr; top: each layer enables the next</div>
+
+  <div class="four-skills-note">
+    <strong>Where do listening, speaking, reading and writing fit in?</strong> They aren't a layer of their own &mdash; they are the <em>channels</em> through which all twelve competencies manifest. An email (writing) activates discourse, cohesion, register and genre. A negotiation (speaking + listening) activates interactional, pragmatic, rhetorical and strategic competence, in real time. A teacher who plans by skill plans the channel; a teacher who plans by this architecture plans the competence the channel carries.
+  </div>
+</section>
+
+<footer>
+  The Architecture of C1 Fluency &middot; Instituto Linguagem &middot; click each competency to expand
+</footer>
+
+<script>
+const DATA = {
+  "level-1": [
+    {
+      title: "Syntactic Range &amp; Grammatical Control",
+      def: "The ability to use complex structures &mdash; subordination, relative clauses, inversion, conditionals, passive voice, cleft sentences, nominalization &mdash; with precision and flexibility.",
+      why: "At C1, the learner doesn't just 'get the grammar right' &mdash; they choose between structures to emphasize, hedge, formalize or connect ideas. Syntactic variety is what separates a fluent B2 from a sophisticated C1.",
+      path: [
+        "relies mainly on simple and compound sentences; conditionals are limited to type 1 and 2; passive voice is rare and sometimes inaccurate.",
+        "deliberate sentence-combining drills (merge short sentences using subordination/relative clauses); practice converting active &rarr; passive and verb &rarr; noun (nominalization); build mixed conditionals from real business scenarios.",
+        "spontaneously varies structure to match rhetorical purpose &mdash; uses a cleft sentence for emphasis, nominalization for formality, mixed conditionals for hypothetical reasoning &mdash; without losing accuracy."
+      ],
+      example: {
+        b2: "We didn't plan well, so now we have a problem with the deadline.",
+        c1: "Had we planned more carefully, we wouldn't be facing this deadline pressure now."
+      },
+      activities: [
+        "Rewrite a simple paragraph using 3 different structures (cleft, passive, nominalization) for the same idea",
+        "Sentence combining: merge short sentences into one using subordination and relative clauses",
+        "Identify and produce mixed conditionals in business cases (&ldquo;If we had launched earlier, we wouldn't be facing...&rdquo;)",
+        "Turn verbs into nouns to create a report tone (&ldquo;we delayed&rdquo; &rarr; &ldquo;the delay resulted in&rdquo;)"
+      ],
+      expr: "<span class=\"expr\">What concerns me most is the lack of...</span> (cleft) &middot; <span class=\"expr\">Had we anticipated the delay, we could have...</span> (conditional inversion) &middot; <span class=\"expr\">The implementation of the new system led to...</span> (nominalization)",
+      reallife: "Formal emails, reports, contracts and presentations require syntactic variety to signal register, emphasis and nuance &mdash; repeating &ldquo;I think... and then... and also&rdquo; signals a lower level, even with advanced vocabulary.",
+      assessment: "Structural diversity per text (not repeating the same pattern 3x), accuracy under complexity (complex structures used without error), functional use (the structural choice serves a clear rhetorical purpose)."
+    },
+    {
+      title: "Lexical Competence",
+      def: "Vocabulary beyond isolated words: collocations, chunks, idiomatic expressions, academic/professional vocabulary, semantic precision and register-sensitive word choice.",
+      why: "C1 fluency isn't about 'knowing more words' &mdash; it's about knowing which word/collocation fits which context. Getting a collocation wrong ('do a mistake' vs 'make a mistake') signals a lower level, even with sophisticated vocabulary.",
+      path: [
+        "uses general, high-frequency words (big, good, problem, get) accurately, but without nuance or precision.",
+        "build collocation banks by topic; run 'upgrade your vocabulary' drills where a general word is reformulated into 2-3 more precise options depending on context.",
+        "automatically selects the precise, register-appropriate word and varies near-synonyms across a text to avoid repetition and signal nuance."
+      ],
+      example: {
+        b2: "This is a big problem for the company.",
+        c1: "This represents a significant challenge for the organization going forward."
+      },
+      activities: [
+        "Collocation mapping: starting from a core word ('decision'), generate collocations ('make/reach/reverse a decision')",
+        "Register substitution: rewrite informal sentences in corporate vocabulary ('a big problem' &rarr; 'a significant challenge')",
+        "Near-synonym hunt: differentiate 'issue / problem / concern / challenge' in real business contexts",
+        "Build thematic vocabulary banks by genre (report vocabulary vs. negotiation vocabulary)"
+      ],
+      expr: "<span class=\"expr\">to mitigate risk</span> &middot; <span class=\"expr\">to streamline a process</span> &middot; <span class=\"expr\">to reach a consensus</span> &middot; <span class=\"expr\">a steep learning curve</span> &middot; <span class=\"expr\">to be on the same page</span>",
+      reallife: "In multilingual corporate environments, lexical precision is often what distinguishes a professional who 'gets by in English' from one who sounds native in presentations and emails.",
+      assessment: "Collocation accuracy, register-appropriateness to context, lexical variety without excessive repetition, correct use of the learner's own technical/industry vocabulary."
+    },
+    {
+      title: "Phonological &amp; Prosodic Control",
+      def: "Pronunciation, stress, rhythm, intonation, pausing, emphasis and speech clarity.",
+      why: "In meetings and presentations, prosody communicates attitude, certainty, irony and emphasis as much as words do. Prosodic errors (flat intonation, wrong-syllable stress) can make a competent speaker sound hesitant or even rude.",
+      path: [
+        "is intelligible but uses flat intonation throughout, with frequent stress errors on multisyllabic words (e.g. comFORtable, PHOtograph).",
+        "shadowing of authentic audio (TED talks, earnings calls) with a focus on rhythm and stress; record &amp; compare own speech against a native model; contrastive-stress drills.",
+        "uses stress and intonation functionally &mdash; to signal emphasis, contrast, certainty or irony &mdash; not just to be understood."
+      ],
+      example: {
+        b2: "I think we should wait. (flat delivery &mdash; sounds uncertain rather than considered)",
+        c1: "I think we should WAIT &mdash; at least until we have the data. (stress signals conviction, not hesitation)"
+      },
+      activities: [
+        "Shadow excerpts of real presentations (TED talks, earnings calls), focusing on rhythm and emphasis",
+        "Contrastive stress drills: &ldquo;I said the REPORT was late, not the MEETING&rdquo;",
+        "Practice intonation for rhetorical questions vs. genuine questions in negotiations",
+        "Record and self-analyze: compare your own speech to a native-speaker model of the same passage"
+      ],
+      expr: "Contrastive emphasis: <span class=\"expr\">It's not that I disagree &mdash; it's the TIMING that concerns me.</span> Rising intonation for hedging: <span class=\"expr\">I was thinking... maybe we could revisit this?</span>",
+      reallife: "In remote calls and presentations, where body language is limited, prosody carries even more communicative weight &mdash; it's what signals confidence, doubt or irony at a distance.",
+      assessment: "Intelligibility at natural speed, functional use of emphasis to signal meaning, intonation patterns appropriate to the speech act (question, statement, hedge)."
+    },
+    {
+      title: "Formulaic Language &amp; Fluency Devices",
+      def: "Ready-made expressions, discourse markers, hesitation devices, framing phrases and conversational routines that provide naturalness and maintain flow.",
+      why: "Native speakers don't build every sentence from scratch &mdash; they use ready-made chunks. A C1 learner who masters these chunks gains processing time, sounds natural and avoids long pauses that break the rhythm of a conversation.",
+      path: [
+        "fills thinking time with long silences or L1 fillers (&ldquo;hmm... como se diz...&rdquo;), which disrupts the flow for the listener.",
+        "build a personal toolkit of 10-15 chunks organized by function (buying time, hedging, transitioning, disagreeing); rehearse them until automatic, then use them under time pressure.",
+        "deploys chunks automatically and naturally, filling processing time without sounding mechanical or rehearsed."
+      ],
+      example: {
+        b2: "Hmm... I don't know... maybe... we could try something else?",
+        c1: "That's an interesting point &mdash; let me think about that for a second... Actually, what if we tried a different approach?"
+      },
+      activities: [
+        "Build a bank of 'survival phrases' by function (buying time, disagreeing, redirecting)",
+        "Timed roleplay: the learner must use at least 5 fluency devices in 2 minutes of spontaneous speech",
+        "Analyze real meeting transcripts to identify chunks used by fluent speakers",
+        "Replace Portuguese fillers/hesitations ('né', 'então') with functional English equivalents"
+      ],
+      expr: "<span class=\"expr\">That's a fair point, but...</span> &middot; <span class=\"expr\">Let me come back to that in a moment.</span> &middot; <span class=\"expr\">If I'm understanding you correctly...</span> &middot; <span class=\"expr\">To put it another way...</span>",
+      reallife: "These chunks are what allow a C1 speaker to respond 'on the spot' in meetings without long pauses &mdash; the difference between sounding prepared and sounding stuck.",
+      assessment: "Frequency and naturalness of use (not mechanical), functional variety (chunks for hedging, disagreement, transition, closing), smooth integration into spontaneous discourse."
+    }
+  ],
+
+  "level-2": [
+    {
+      title: "Discourse Competence",
+      def: "How the learner structures extended speech and writing: organizing ideas, building coherence, using transitions, developing arguments, narrating events, explaining processes and maintaining thematic progression.",
+      why: "It's the bridge between 'knowing sentences' and 'producing a text'. At C1, the learner is expected to sustain a line of reasoning across several minutes or paragraphs without losing the thread &mdash; something B1/B2 learners often can't do.",
+      path: [
+        "produces isolated, grammatically correct sentences but struggles to sustain a developed argument over a paragraph or several conversational turns.",
+        "outline-before-speak practice (claim &rarr; 2 supporting points &rarr; example &rarr; conclusion); paragraph reconstruction tasks; narrate a process step by step with explicit sequencing.",
+        "sustains multi-sentence or multi-turn reasoning with a visible structure, signposting each move (problem &rarr; cause &rarr; response &rarr; result)."
+      ],
+      example: {
+        b2: "The project was late. We had problems. The client was not happy. We fixed it.",
+        c1: "The project fell behind schedule due to a series of supplier delays. As a result, the client raised concerns about our timeline. We addressed this by reallocating resources, which ultimately got us back on track within two weeks."
+      },
+      activities: [
+        "Text reconstruction: shuffle the paragraphs of a report and have the learner reorder them, justifying the logic",
+        "Produce a short 'problem-solution' report on a real work case",
+        "Narrate a process (onboarding, production, customer service) maintaining a clear temporal and causal sequence",
+        "Structured debate with thesis, development, counterpoint and conclusion"
+      ],
+      expr: "<span class=\"expr\">This raises the question of...</span> &middot; <span class=\"expr\">Building on that point...</span> &middot; <span class=\"expr\">The underlying issue here is...</span> &middot; <span class=\"expr\">To summarize the key takeaways...</span>",
+      reallife: "Status reports, project presentations, update emails &mdash; any communication requiring more than 2-3 connected sentences depends directly on this competence.",
+      assessment: "Clear thematic progression (each paragraph/turn advances the previous idea), functional use of transitions, absence of repetition or topic drift, recognizable structure (introduction-development-conclusion)."
+    },
+    {
+      title: "Cohesion &amp; Coherence",
+      def: "Logical connection of ideas through reference, substitution, ellipsis, conjunctions, lexical chains, paragraphing, sequencing and thematic development.",
+      why: "Cohesion is the 'cement' that turns correct sentences into a comprehensible text. Without it, even grammatically perfect sentences sound like a disconnected list &mdash; a common error among advanced learners who master grammar but not the stitching between ideas.",
+      path: [
+        "connects ideas mainly with 'and / but / so / because' and repeats the same noun across sentences instead of using reference.",
+        "reference-substitution drills (replace repeated nouns with pronouns/synonyms); practice a wider range of connectors organized by logical relation (however, as a result, in contrast, that said).",
+        "varies cohesive devices naturally and maintains a clear lexical chain across a text, so the reader is never asked to re-identify what 'it' or 'this' refers to."
+      ],
+      example: {
+        b2: "The report was late. The report had errors. The manager was angry about the report.",
+        c1: "The report was submitted late and contained several errors &mdash; issues that understandably frustrated the manager."
+      },
+      activities: [
+        "Reference exercises: replace repetitions ('the company... the company... the company') with pronouns, synonyms and reference ('the firm', 'it', 'the latter')",
+        "Connector cloze: remove conjunctions from a text and have the learner reinsert them with justification",
+        "Lexical chain: starting from a central term, map the network of related words used throughout a text",
+        "Rewrite a 'telegraphic' email by adding cohesion (reference and conjunctions) without lengthening the content"
+      ],
+      expr: "<span class=\"expr\">This approach, however, raises a further concern...</span> &middot; <span class=\"expr\">The latter point is particularly relevant because...</span> &middot; <span class=\"expr\">As mentioned earlier, ...</span> &middot; <span class=\"expr\">Both factors combined suggest that...</span>",
+      reallife: "Long documents (proposals, reports, contracts) are only readable if cohesion guides the reader &mdash; it's what allows someone to follow a 3-page argument without getting lost.",
+      assessment: "Varied use of reference mechanisms (not just repetition or 'this/that'), connectors appropriate to the type of logical relation (cause, contrast, addition), thematic continuity across sentences and paragraphs."
+    }
+  ],
+
+  "level-3": [
+    {
+      title: "Pragmatic Competence",
+      def: "Appropriate language use according to context, purpose, relationship, level of formality, politeness, indirectness, implication and communicative intention.",
+      why: "It's what separates 'grammatically correct' from 'socially appropriate'. A grammatically perfect but pragmatically wrong request ('Give me the report' to a superior) can cause real relational damage &mdash; something advanced learners still get wrong often.",
+      path: [
+        "produces requests and opinions that are grammatically correct but can sound too blunt or too vague, regardless of who they're talking to.",
+        "register-rewriting drills (same request to a peer vs. a director); analyze real emails for hedges and politeness markers; practice softening direct requests with modal verbs and indirect framing.",
+        "calibrates directness, hedging and formality automatically to fit the relationship and the stakes, without needing to consciously plan it."
+      ],
+      example: {
+        b2: "You need to send me the data today.",
+        c1: "Would it be possible to get the data over to me by end of day? I want to make sure we're not delaying the report."
+      },
+      activities: [
+        "Analyze real emails: classify the degree of formality and identify politeness markers",
+        "Rewrite in different registers: the same request to a colleague, a client and a director",
+        "Roleplay indirect feedback: deliver difficult criticism in a professionally acceptable way",
+        "Identify indirect speech acts in transcripts ('I was wondering if...' as a disguised request)"
+      ],
+      expr: "<span class=\"expr\">I was wondering whether it might be possible to...</span> &middot; <span class=\"expr\">Would you mind if I...?</span> &middot; <span class=\"expr\">It might be worth considering...</span> (indirect suggestion) &middot; <span class=\"expr\">I don't want to overstep, but...</span>",
+      reallife: "In multicultural corporate environments, inappropriate pragmatics (being too direct with speakers from more indirect cultures, or too vague with direct cultures) generates real friction and professional misunderstandings.",
+      assessment: "Appropriateness of formality level to interlocutor and channel, use of hedges and mitigators when appropriate, ability to vary the same content across different politeness levels."
+    },
+    {
+      title: "Rhetorical &amp; Argumentative Competence",
+      def: "How the learner formulates claims, justifies opinions, problematizes topics, compares perspectives, uses evidence, concedes points, refutes arguments and guides the listener or reader toward a conclusion.",
+      why: "It's the core of professional persuasion: defending a proposal, justifying a budget, convincing a client. C1 requires not just having an opinion, but building it so it withstands objections.",
+      path: [
+        "states an opinion ('I think we should choose B') but rarely supports or defends it with evidence or reasoning.",
+        "claim-evidence-warrant practice (position &rarr; evidence &rarr; the logical link between them); concession + counter drills ('While X is true in the short term, ...').",
+        "builds a position that anticipates objections, uses evidence deliberately, and guides the listener step by step to a conclusion rather than just stating one."
+      ],
+      example: {
+        b2: "I think we should choose Option B. It's better.",
+        c1: "While Option A looks cheaper upfront, Option B's lower maintenance costs make it the stronger choice over a three-year horizon &mdash; which is why I'd recommend it."
+      },
+      activities: [
+        "Claim-evidence-warrant structure: the learner presents a position, evidence and the logical link between them",
+        "Concession + counter: practice 'Yes, but...' in a sophisticated way ('While that's true in the short term, ...')",
+        "Side-switching debate: defend and then refute the same position",
+        "Analyze real pitches, identifying problematization and closing techniques"
+      ],
+      expr: "<span class=\"expr\">While there's some merit to that view, the data suggests otherwise...</span> &middot; <span class=\"expr\">This is precisely why we need to...</span> &middot; <span class=\"expr\">One could argue X, but a closer look reveals...</span> &middot; <span class=\"expr\">The evidence points clearly toward...</span>",
+      reallife: "Presenting a business case, justifying a budget cut, defending a strategy in a board meeting &mdash; every corporate decision that needs to be 'sold' depends on this competence.",
+      assessment: "Clarity of thesis, quality and relevance of evidence used, ability to anticipate and neutralize counterarguments, logical progression toward a conclusion (not just listing points)."
+    },
+    {
+      title: "Interactional Competence",
+      def: "Managing real conversations: opening, taking turns, interrupting politely, asking for clarification, repairing misunderstandings, agreeing, disagreeing, negotiating meaning and closing interactions.",
+      why: "Real conversations are co-constructed in real time &mdash; they aren't monologues. C1 requires managing conversational dynamics, not just producing correct sentences in isolation.",
+      path: [
+        "tends to either stay silent in group discussions or interrupt abruptly with 'Wait, what?' when something is unclear.",
+        "practice 'entry phrases' for interrupting and clarifying politely; repair-strategy roleplays where misunderstandings are introduced on purpose.",
+        "manages turn-taking smoothly and repairs misunderstandings without disrupting the flow of the conversation."
+      ],
+      example: {
+        b2: "Wait &mdash; what? I don't understand.",
+        c1: "Sorry, could I just check &mdash; when you say 'next phase', do you mean starting this month or next quarter?"
+      },
+      activities: [
+        "Meeting roleplay with controlled interruptions: practice phrases for interrupting without being rude",
+        "Repair practice: simulate misunderstandings and practice 'Sorry, could you clarify what you meant by...?'",
+        "Turn-taking in group discussion using verbal signals to yield/take the floor",
+        "Practice closing calls/meetings naturally (not abruptly)"
+      ],
+      expr: "<span class=\"expr\">Sorry to jump in, but...</span> &middot; <span class=\"expr\">Could I just clarify something here?</span> &middot; <span class=\"expr\">I see where you're coming from, although...</span> &middot; <span class=\"expr\">Before we wrap up, can I just check...?</span>",
+      reallife: "Meetings with multiple participants, international calls, negotiations &mdash; every live interaction where turn control and repair of misunderstandings happen in seconds, with no time to plan.",
+      assessment: "Appropriate turn management (without monopolizing or staying passive), repair strategies when misunderstandings occur, fluency in opening/closing interactions."
+    },
+    {
+      title: "Genre Competence",
+      def: "Recognition and production of different communicative genres: meetings, presentations, negotiations, interviews, reports, essays, debates, emails and storytelling.",
+      why: "Each genre has its own structure, register and expectations. A collection email, a status report and a contract negotiation follow different 'scripts' &mdash; C1 requires recognizing and producing these molds.",
+      path: [
+        "writes and speaks with roughly the same structure regardless of genre &mdash; an email reads like a casual message, a report reads like spoken notes.",
+        "model analysis (dissect real examples of each genre: opening, body, closing, tone); cross-genre transformation tasks (same content &rarr; email &rarr; slide &rarr; spoken update).",
+        "recognizes and produces the expected conventions of each genre automatically, switching 'mode' as the genre changes."
+      ],
+      example: {
+        b2: "Hi, just letting you know the numbers are ready, check them out.",
+        c1: "Hi [Name], I hope you're well. I'm writing to let you know that this quarter's figures are now ready for your review &mdash; happy to walk you through them if useful."
+      },
+      activities: [
+        "Model analysis: dissect the structure of a real formal email (opening, body, closing, tone)",
+        "Cross-genre production: transform the content of a report into an update email and then into presentation slides",
+        "Simulate a job interview, focusing on the genre's conventions (STAR method)",
+        "Genre comparison: what changes between a pitch and a technical report on the same topic?"
+      ],
+      expr: "Formal email opening: <span class=\"expr\">I hope this finds you well. I'm writing to...</span> &middot; Presentation opening: <span class=\"expr\">Today I'd like to walk you through...</span> &middot; Negotiation closing: <span class=\"expr\">So, to confirm where we've landed...</span>",
+      reallife: "Professionals switch between multiple genres in the same day &mdash; email, meeting, report, presentation &mdash; and each requires a different linguistic 'mode', even when dealing with the same subject.",
+      assessment: "Recognition of the genre's structural conventions, register and tone appropriateness to the genre, ability to transfer the same content across different genres."
+    },
+    {
+      title: "Register, Style &amp; Sociolinguistic Awareness",
+      def: "Adapting language to formal, informal, academic, professional, diplomatic, persuasive or conversational contexts.",
+      why: "C1 requires not one 'English', but several &mdash; the English of a formal email isn't the English of an informal chat with colleagues. Confusing registers (too informal with a director, too formal in a team chat) signals a lack of sociolinguistic sophistication.",
+      path: [
+        "uses one register &mdash; usually informal or neutral &mdash; across all contexts, regardless of who is being addressed.",
+        "register-spectrum ordering exercises (order sentences from most informal to most formal); guided code-switching (rewrite the same message for Slack vs. formal email).",
+        "shifts register fluidly and consistently within a single interaction as the context, channel or interlocutor changes."
+      ],
+      example: {
+        b2: "Can you get back to me on this? (to a director)",
+        c1: "Whenever you have a moment, I'd appreciate your thoughts on this &mdash; no rush. (to a director)"
+      },
+      activities: [
+        "Register spectrum: order sentences from most informal to most formal on the same content",
+        "Guided code-switching: rewrite the same message for Slack/WhatsApp vs. corporate email",
+        "Identify formality markers (contractions, phrasal verbs vs. Latinate verbs, vocabulary)",
+        "Analyze linguistic diplomacy in corporate crisis communications"
+      ],
+      expr: "Informal: <span class=\"expr\">Can you get back to me on this?</span> vs. Formal: <span class=\"expr\">I would appreciate it if you could provide an update at your earliest convenience.</span>",
+      reallife: "In international corporate cultures, calibrating register correctly is often more important for the perception of competence than pure grammatical 'correctness'.",
+      assessment: "Register consistency within a single text/interaction, lexical and structural choices appropriate to the channel (formal email vs. chat), ability to switch register as the interlocutor changes."
+    },
+    {
+      title: "Strategic Competence",
+      def: "How the learner compensates for gaps, paraphrases, reformulates, summarizes, clarifies, checks understanding and keeps communication flowing even under pressure.",
+      why: "Even C1 speakers hit gaps &mdash; a forgotten word, a concept that's hard to explain. The difference between C1 and B2 is that C1 has strategies to keep going without freezing up or abandoning the message.",
+      path: [
+        "when stuck for a word, often switches to Portuguese mid-sentence or simply stops talking.",
+        "circumlocution games (describe a concept/object without using the key word); self-correction practice that builds tolerance for noticing and fixing your own errors without panic.",
+        "paraphrases or reformulates smoothly, keeping the message intact even when the exact word is missing &mdash; and flags it naturally rather than going silent."
+      ],
+      example: {
+        b2: "I don't know the word... [silence]",
+        c1: "I can't think of the exact term right now, but it's basically the document that shows how money comes in and out &mdash; I'll follow up with the right word."
+      },
+      activities: [
+        "Circumlocution game: describe a concept/object without using the key word",
+        "Self-correction practice: the learner notices and corrects their own error in real time without panic",
+        "Checking comprehension: practice 'Does that make sense?' / 'Am I making myself clear?' in presentations",
+        "Reformulation under pressure: the teacher interrupts and asks 'can you put that another way?'"
+      ],
+      expr: "<span class=\"expr\">What I mean by that is...</span> &middot; <span class=\"expr\">Let me rephrase that.</span> &middot; <span class=\"expr\">It's a bit like... if that makes sense.</span> &middot; <span class=\"expr\">Sorry, the word escapes me, but it's the thing that...</span>",
+      reallife: "In high-pressure situations (a tough question in a presentation, a tense negotiation), strategic competence is what prevents 'going completely blank' and maintains the speaker's credibility.",
+      assessment: "Ability to reformulate without losing the core meaning, use of compensation strategies (paraphrase, definition) instead of code-switching to Portuguese, maintenance of communicative flow even when facing lexical gaps."
+    }
+  ]
+};
+
+function buildRooms(levelKey, containerId, startNo){
+  const container = document.getElementById(containerId);
+  let no = startNo;
+  DATA[levelKey].forEach((item, idx) => {
+    const room = document.createElement('div');
+    room.className = 'room';
+    room.setAttribute('tabindex','0');
+    room.setAttribute('role','button');
+    room.setAttribute('aria-expanded','false');
+
+    const numStr = String(no).padStart(2,'0');
+
+    room.innerHTML = `
+      <span class="room-no">${numStr}</span>
+      <h3>${item.title} <span class="toggle">+</span></h3>
+      <p class="room-def">${item.def}</p>
+      <div class="room-detail">
+        <div class="room-detail-inner">
+          <h4>Why it matters for C1</h4>
+          <p>${item.why}</p>
+          <h4>Path to C1</h4>
+          <ul class="path-list">
+            <li><strong>Typical B2 marker</strong>The learner ${item.path[0]}</li>
+            <li><strong>Bridging work</strong>${item.path[1]}</li>
+            <li><strong>C1 marker</strong>The learner ${item.path[2]}</li>
+          </ul>
+          <h4>B2 &rarr; C1 in practice</h4>
+          <div class="b2c1">
+            <p><span class="lvl-tag b2">B2</span><span class="lvl-b2">${item.example.b2}</span></p>
+            <p><span class="lvl-tag c1">C1</span><span class="lvl-c1">${item.example.c1}</span></p>
+          </div>
+          <h4>Classroom activities</h4>
+          <ul>${item.activities.map(a => `<li>${a}</li>`).join('')}</ul>
+          <h4>Language structures &amp; expressions</h4>
+          <p>${item.expr}</p>
+          <h4>Real-life connection</h4>
+          <p>${item.reallife}</p>
+          <h4>Assessment criteria</h4>
+          <p>${item.assessment}</p>
+        </div>
+      </div>
+    `;
+
+    function toggle(){
+      const isOpen = room.classList.toggle('open');
+      room.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      room.querySelector('.toggle').textContent = isOpen ? '\u2212' : '+';
+    }
+
+    room.addEventListener('click', toggle);
+    room.addEventListener('keydown', (e) => {
+      if(e.key === 'Enter' || e.key === ' '){
+        e.preventDefault();
+        toggle();
+      }
+    });
+
+    container.appendChild(room);
+    no++;
+  });
+  return no;
+}
+
+let counter = 1;
+counter = buildRooms('level-1','rooms-level-1', counter);
+counter = buildRooms('level-2','rooms-level-2', counter);
+counter = buildRooms('level-3','rooms-level-3', counter);
+</script>
+
+</body>
+</html>
